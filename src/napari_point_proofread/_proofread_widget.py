@@ -16,6 +16,7 @@ from magicgui.widgets import (
 from napari import layers as L
 from napari import types
 
+from ._event_utils import emit_proofread_event
 from ._widget_utils import _make_titled_panel, setup_layout
 
 
@@ -501,6 +502,13 @@ class PointClassWidget(Container):
         features = layer.features.copy()
         features.loc[selected, 'class'] = cls
         layer.features = features
+
+        emit_proofread_event(
+            layer,
+            action='assign_class',
+            class_value=int(cls),
+            selected_indices=selected,
+        )
 
         self._refresh_display(layer)
         layer.refresh()

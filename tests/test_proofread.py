@@ -2,6 +2,7 @@ import numpy as np
 import pytest
 from napari.utils.key_bindings import coerce_keybinding
 
+from napari_point_proofread._event_utils import PROOFREAD_EVENT_NAME
 from napari_point_proofread._proofread_widget import (
     _CLASS_COLORS_HEX,
     _CLASS_COLORS_RGBA,
@@ -50,6 +51,35 @@ def _restore_nav_keys(viewer):
 
 def classes(layer):
     return layer.features['class'].astype(int).tolist()
+
+
+def test_assign_class_emits_proofread_event(make_widget):
+    _, pcw, layer = make_widget(classes=[0, 3, 5])
+    pcw._enable_cb.value = True
+
+    if not hasattr(layer.events, PROOFREAD_EVENT_NAME):
+        layer.events.add(**{PROOFREAD_EVENT_NAME: None})
+
+    records = []
+
+    def _on_event(event):
+        records.append(
+            {
+                'action': getattr(event, 'action', None),
+                'class_value': getattr(event, 'class_value', None),
+                'selected_indices': getattr(event, 'selected_indices', None),
+            }
+        )
+
+    getattr(layer.events, PROOFREAD_EVENT_NAME).connect(_on_event)
+
+    layer.selected_data = {1, 2}
+    pcw._class_spin.value = 4
+
+    assign_events = [r for r in records if r['action'] == 'assign_class']
+    assert assign_events, "No 'assign_class' events were emitted."
+    assert assign_events[-1]['class_value'] == 4
+    assert assign_events[-1]['selected_indices'] == [1, 2]
 
 
 def test_enable_creates_class_column_and_colors(make_widget):
