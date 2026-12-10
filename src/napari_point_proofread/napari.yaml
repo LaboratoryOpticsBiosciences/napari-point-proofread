@@ -21,6 +21,9 @@ contributions:
     - id: napari-point-proofread.write_points
       python_name: napari_point_proofread._io:write_points_csv_preserve_types
       title: Write points CSV preserving integer properties
+    - id: napari-point-proofread.make_sample_data
+      python_name: napari_point_proofread._sample_data:make_sample_data
+      title: Make sample data
   widgets:
     - command: napari-point-proofread.make_qwidget_image
       display_name: Prepare image space for proofreading
@@ -34,3 +37,7 @@ contributions:
     - command: napari-point-proofread.write_points
       layer_types: ["points"]
       filename_extensions: [".csv"]
+  sample_data:
+    - command: napari-point-proofread.make_sample_data
+      display_name: Make sample data
+      key: "napari-point-proofread.make_sample_data"
