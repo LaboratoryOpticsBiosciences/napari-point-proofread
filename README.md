@@ -52,8 +52,10 @@ This plugin provides two panels in napari:
     ```bash
     napari
     ```
-2. Drag and drop your image into the viewer (or use **File > Open File(s)...**).
+2. Drag and drop your image into the viewer (or use **File > Open samples > Make sample data (napari-point-proofread)**).
 3. If you have prediction points, also load the CSV file.
+
+> The plugin will use the features column `class` to color points by class and `probability` to filter predictions by probability.
 
 ![Screenshot placeholder: napari with raw image and optional CSV loaded](docs/images/step-1-load-data.png)
 
@@ -62,48 +64,77 @@ This plugin provides two panels in napari:
 1. Open **Plugins > Point Proofread > Manual Proofread**.
 2. (Optional) Open **Plugins > Point Proofread > Proofread Predictions (from csv)** if you want to review model predictions.
 
-![Screenshot placeholder: plugin menu showing both widgets](docs/images/step-2-open-widgets.png)
-
-### 3. Prepare the image for proofreading
+### 2. Prepare the image for proofreading
 
 In **Manual Proofread**:
 
-1. Select your image in **Image layer**.
-2. Click **Convert to RGB** (for 4D channel-first/channel-middle data).
-3. Click **Normalize (perc=99)** to improve visibility.
-4. Use **Contrast max** and **ZYX scale** sliders as needed.
-5. (Optional) Click **Make grid** to create a labeled grid overlay for systematic review.
+1. Open **Plugins > Point Proofread > Prepare image space for proofreading**.
+2. Select your image in **Image layer**.
+3. Choose you channel axis in **Channel axis**. Then click **Convert to RGB** to create a new RGB layer for proofreading.
+4. Click **Normalize per Channel (perc=99)** to improve visibility.
+5. Use **Contrast max** and **ZYX scale** sliders as needed. This will scale everything in the viewer, including points and grid overlays.
 
-Tip: In napari layer list, right-click an RGB layer and use **Split RGB** when needed (often helpful for 3D inspection).
 
-![Screenshot placeholder: Manual Proofread panel and adjusted image view](docs/images/step-3-image-prep.png)
+![Prepared sample image with image controls](docs/images/step-2-image-prep.png)
 
-### 4. Add or edit proofreading points
 
-1. Create or select a **Points** layer.
-2. In **Point Layer Tools**, set **Point size** for better visibility.
-3. (Optional) Enable **Enable class annotation**.
-4. Choose a class number and use **Assign class to selected** to label points.
+> Tip: In the napari layer list, right-click an RGB layer and use **Split RGB** when needed (useful for multichannel data).
 
-![Screenshot placeholder: points editing and class annotation controls](docs/images/step-4-points-annotation.png)
+### 3. Add a grid overlay
 
-### 5. Review prediction CSV points by confidence (optional)
+1. Open **Plugins > Point Proofread > Proofreading Tools**.
+2. select the image in **Image shape for grid**, choose the number of bins along x and y, then click **make grid**. The labeled grid helps you review the image area by area.
+
+
+![Image with a labeled grid overlay](docs/images/step-3-grid-overlay.png)
+
+> Tip: We created this grid overlay to help you proofread large images in a systematic way. You can hide the grid overlay when not needed. You can now also use the built-in **Grid Overlay** in napari (see **View > CoordinateGrid**).
+
+### 4. Add and classify proofreading points
+
+Create or select a **Points** layer. In **Point Layer Tools**, choose the layer and adjust **Point size** as needed. Enable **Enable class annotation** to color points by class and display their class number.
+
+Choose a class with **Current class**. New points will use that class. To label existing points, select them in the viewer and click **Assign class to selected**.
+
+
+![Points displayed with class labels and annotation controls](docs/images/step-4-points-annotation.png)
+
+#### You need to go **faaast** to assign classes?
+
+To review points one at a time, enable **class navigation mode**. The viewer selects the first point and centers the view on it. Use the arrow keys while the napari canvas is focused:
+
+- **Left / Right**: select the previous or next point.
+- **Up / Down**: decrease or increase the selected point's class by one.
+
+The class change is applied directly to the selected point, and the displayed class number and color update with it. You can create a **Points** layer with the **Add points** tool and click in the canvas to add points; new points inherit **Current class**.
+
+![Gif to show class navigation mode](docs/images/class-navigation-mode.gif)
+
+
+### 5. Filter prediction points by probability (optional)
 
 In **Proofread Predictions (from csv)**:
 
-1. Select the loaded prediction points layer.
-2. Adjust **Min probability**.
-3. Click **Threshold probability (csv)** to create/update a filtered layer (`threshold_prob`).
+1. Open **Plugins > Point Proofread > Post Processing filter**.
+2. Select the loaded prediction points layer.
+3. Set **Min probability** (if your model outputs probabilities) and/or, **Min distance** to suppress nearby detections
+4. Click **Threshold probability (CSV)** to create or update a filtered layer named after the source layer with `_thresholded` appended.
 
-![Screenshot placeholder: thresholded prediction points layer](docs/images/step-5-threshold-predictions.png)
+![Prediction points filtered by probability](docs/images/step-5-threshold-predictions.png)
 
-### 6. Save your corrected points
+### 6. Compute the F1 score
+
+Open **Plugins > Point Proofread > Compute score between annotation and detection**. Select the manual annotation layer and prediction layer, set the **greedy threshold** (maximum matching distance in world coordinates), then click **Show greedy matching**. The widget reports the F1 score, true positives, false positives, false negatives, and class-aware scores when both layers have class features. A matching-results layer is added to the viewer to visualize the matches.
+
+![F1 score and matching results](docs/images/step-6-f1-score.png)
+
+> Tip: Those matching depends on the actual `layer.transform` of the layers. If you have scaled the image, make sure that it corresponds to isotropic scaling in the viewer. Otherwise, the matching may be incorrect.
+
+### 7. Save your corrected points
 
 1. Select your final points layer.
 2. Save as CSV from napari.
-3. In the save dialog, set **Files of type** to **Point Proofread (*.csv)** (as shown in the image). Otherwise, values that should remain integers (for example, class labels) may not be saved correctly.
-
-![Screenshot placeholder: saving points layer to CSV](docs/images/step-6-save-csv.png)
+3. In the save dialog, set **Files of type** to **Point Proofread (*.csv)**. Otherwise, values that should remain integers (for example, class labels) may not be saved correctly.
 
 
 ## Developer Setup
