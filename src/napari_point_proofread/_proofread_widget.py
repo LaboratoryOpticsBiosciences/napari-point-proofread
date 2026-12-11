@@ -325,15 +325,13 @@ class PointClassWidget(Container):
         layer = self._current_layer()
         if layer is None or self._refreshing:
             return
-        # sync if the layer has class metadata, or if the layer is empty (so that new points inherit the spin-box class)
-        if 'class' in layer.features.columns or len(layer.data) == 0:
+
+        # Synchronize class metadata if available or if the layer is empty.
+        if self._enable_cb.value and (
+            'class' in layer.features.columns or len(layer.data) == 0
+        ):
             self._sync_class_column(layer)
             self._refresh_display(layer)
-
-        # print every attribute of the event object
-        for attr in dir(event):
-            if not attr.startswith('_'):
-                print(f'  {attr}: {getattr(event, attr)}')
 
         if event.action.lower() == 'removing':
             data_pos = event.value[event.data_indices]
@@ -556,13 +554,14 @@ class PointClassWidget(Container):
         """Attach event handling and initialize class data for ``layer``."""
         if layer is None:
             return
-        self._layer = layer
-        self._ensure_class_column(layer)
-        # New points inherit the currently selected class.
-        layer.current_properties = {'class': [self._class_spin.value]}
-        self._disconnect_events()
         self._event_conn = layer.events.data.connect(self._on_data_changed)
-        self._refresh_display(layer)
+        if self._enable_cb.value:
+            self._layer = layer
+            self._ensure_class_column(layer)
+            # New points inherit the currently selected class.
+            layer.current_properties = {'class': [self._class_spin.value]}
+            self._disconnect_events()
+            self._refresh_display(layer)
 
     def _deactivate(self, layer):
         """Detach event handling and hide annotation visuals for ``layer``."""
