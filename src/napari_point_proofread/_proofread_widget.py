@@ -333,32 +333,25 @@ class PointClassWidget(Container):
             self._sync_class_column(layer)
             self._refresh_display(layer)
 
-        if event.action.lower() == 'removing':
-            data_pos = event.value[event.data_indices]
-            emit_proofread_event(
-                layer,
-                action='removed',
-                positions=list(data_pos),
-                data_indices=list(event.data_indices),
-            )
+        event_type = [
+            'removing',
+            'added',
+            'changed',
+        ]
 
-        if event.action.lower() == 'added':
-            data_pos = event.value[event.data_indices]
-            emit_proofread_event(
-                layer,
-                action='added',
-                positions=list(data_pos),
-                data_indices=list(event.data_indices),
-            )
+        action = getattr(event, 'action', None)
 
-        if event.action.lower() == 'changed':
-            data_pos = [event.data_indices]
-            emit_proofread_event(
-                layer,
-                action='set',
-                positions=list(data_pos),
-                data_indices=list(event.data_indices),
-            )
+        if action not in event_type:
+            return
+
+        positions = event.value[event.data_indices]
+
+        emit_proofread_event(
+            layer,
+            action=action,
+            positions=list(positions),
+            data_indices=list(event.data_indices),
+        )
 
     def _on_assign(self, _):
         """Assign the spin-box class to the currently selected points."""
