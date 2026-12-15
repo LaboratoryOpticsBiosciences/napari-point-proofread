@@ -162,6 +162,53 @@ def test_removing_points_keeps_classes_aligned(make_widget):
     assert len(layer.face_color) == 2
 
 
+def test_deleting_selected_point_keeps_camera_and_selects_previous(
+    make_widget, viewer
+):
+    _, pcw, layer = make_widget(
+        data=[(0, 0), (1, 1), (2, 2)], classes=[0, 3, 5]
+    )
+    pcw._enable_cb.value = True
+    pcw._navigation_cb.value = True
+    pcw._move_point(2)
+    viewer.camera.center = (12, 14)
+    camera_center = tuple(viewer.camera.center)
+
+    layer.remove_selected()
+
+    assert layer.selected_data == {1}
+    assert pcw._navigation_label.value.endswith('2 / 2')
+    np.testing.assert_allclose(viewer.camera.center, camera_center)
+
+
+def test_new_point_is_inserted_after_selected_point(make_widget):
+    _, pcw, layer = make_widget(
+        data=[(0, 0), (1, 1), (2, 2)], classes=[0, 3, 5]
+    )
+    pcw._enable_cb.value = True
+    pcw._navigation_cb.value = True
+    pcw._move_point(1)
+
+    layer.add(np.array([[9.0, 9.0]]))
+
+    np.testing.assert_allclose(layer.data, [(0, 0), (1, 1), (9, 9), (2, 2)])
+    assert layer.selected_data == {2}
+    assert classes(layer) == [0, 3, 3, 5]
+
+
+def test_new_point_updates_navigation_at_last_position(make_widget):
+    data = [(index, index) for index in range(10)]
+    _, pcw, layer = make_widget(data=data)
+    pcw._enable_cb.value = True
+    pcw._navigation_cb.value = True
+    pcw._move_point(9)
+
+    layer.add(np.array([[10.0, 10.0]]))
+
+    assert layer.selected_data == {10}
+    assert pcw._navigation_label.value.endswith('11 / 11')
+
+
 def test_navigation_selects_first_point_and_mirrors_class(make_widget):
     _, pcw, layer = make_widget(classes=[2, 3, 5])
     pcw._enable_cb.value = True
