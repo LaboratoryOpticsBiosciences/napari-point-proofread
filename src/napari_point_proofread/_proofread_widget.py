@@ -187,6 +187,8 @@ class PointClassWidget(Container):
         self._point_layer_widget = point_layer_widget
         self._layer = None
         self._event_conn = None
+        self._features_event_conn = None
+        self._pending_added_index = None
         self._refreshing = False
         self._navigation_viewer = None
         self._previous_keybindings = {}
@@ -326,6 +328,51 @@ class PointClassWidget(Container):
         if layer is None or self._refreshing:
             return
 
+        action = getattr(event, 'action', None)
+        data_indices = list(getattr(event, 'data_indices', ()))
+        selected = sorted(layer.selected_data)
+
+        if (
+            self._navigation_cb.value
+            and action == 'added'
+            and selected
+            and data_indices
+        ):
+            added = {
+                index if index >= 0 else len(layer.data) + index
+                for index in data_indices
+            }
+            remaining = [
+                index for index in range(len(layer.data)) if index not in added
+            ]
+            insertion_index = min(selected[0] + 1, len(remaining))
+            order = (
+                remaining[:insertion_index]
+                + sorted(added)
+                + remaining[insertion_index:]
+            )
+            if order != list(range(len(layer.data))):
+                data = layer.data[order]
+                features = layer.features.iloc[order].reset_index(drop=True)
+                with self._refreshing_guard():
+                    layer.data = data
+                    layer.features = features
+            self._pending_added_index = insertion_index
+
+        elif self._navigation_cb.value and action == 'removed':
+            if len(layer.data) == 0:
+                self._navigation_cb.value = False
+                self._navigation_cb.enabled = False
+                self._navigation_label.value = (
+                    'Empty layer or no point selected'
+                )
+            elif data_indices:
+                index = (
+                    selected[0] if selected else max(0, min(data_indices) - 1)
+                )
+                self._select_point(index)
+                self._restore_canvas_focus()
+
         # Synchronize class metadata if available or if the layer is empty.
         if self._enable_cb.value and (
             'class' in layer.features.columns or len(layer.data) == 0
@@ -339,8 +386,6 @@ class PointClassWidget(Container):
             'changed',
         ]
 
-        action = getattr(event, 'action', None)
-
         if action not in event_type:
             return
 
@@ -352,6 +397,13 @@ class PointClassWidget(Container):
             positions=list(positions),
             data_indices=list(event.data_indices),
         )
+
+    def _on_features_changed(self, _event):
+        """Select an inserted point after napari completes its add action."""
+        index = self._pending_added_index
+        self._pending_added_index = None
+        if self._navigation_cb.value and index is not None:
+            self._select_point(index)
 
     def _on_assign(self, _):
         """Assign the spin-box class to the currently selected points."""
@@ -547,14 +599,17 @@ class PointClassWidget(Container):
         """Attach event handling and initialize class data for ``layer``."""
         if layer is None:
             return
-        self._event_conn = layer.events.data.connect(self._on_data_changed)
+        self._disconnect_events()
         if self._enable_cb.value:
             self._layer = layer
             self._ensure_class_column(layer)
             # New points inherit the currently selected class.
             layer.current_properties = {'class': [self._class_spin.value]}
-            self._disconnect_events()
             self._refresh_display(layer)
+        self._event_conn = layer.events.data.connect(self._on_data_changed)
+        self._features_event_conn = layer.events.features.connect(
+            self._on_features_changed
+        )
 
     def _deactivate(self, layer):
         """Detach event handling and hide annotation visuals for ``layer``."""
@@ -567,10 +622,12 @@ class PointClassWidget(Container):
 
     def _disconnect_events(self):
         """Disconnect the stored data-change callback if attached."""
-        if self._event_conn is not None:
-            with contextlib.suppress(Exception):
-                self._event_conn.disconnect()
-            self._event_conn = None
+        for connection in (self._event_conn, self._features_event_conn):
+            if connection is not None:
+                with contextlib.suppress(Exception):
+                    connection.disconnect()
+        self._event_conn = None
+        self._features_event_conn = None
 
     def _ensure_class_column(self, layer):
         """Ensure the points layer has a ``class`` feature column."""
