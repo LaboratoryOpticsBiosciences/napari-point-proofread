@@ -33,7 +33,7 @@ dependencies = [
     "numpy",
     "magicgui",
     "qtpy",
-    "pyqt6<6.12",
+    "pyqt6<6.13",
 ]
 
 [project.optional-dependencies]
